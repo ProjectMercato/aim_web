@@ -3,7 +3,7 @@ import { logout, updateAccessToken } from "@/redux/slices/authSlice";
 import store from "@/redux/store";
 
 export const AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_API_URL,
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
   timeout: 60000,
 });
 
