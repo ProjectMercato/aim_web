@@ -64,7 +64,7 @@ AxiosInstance.interceptors.response.use(
       if (refreshToken) {
         try {
           const res = await axios.post(
-            `${process.env.NEXT_API_URL}/auth/refresh`,
+            `${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`,
             { refreshToken },
           );
 
