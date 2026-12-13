@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { LayoutGrid, List } from "lucide-react";
+import { Download, LayoutGrid, List } from "lucide-react";
 import { SearchFilters } from "@/components/company/SearchFilters";
 import { CompanyCard } from "@/components/company/CompanyCard";
 import { CompanyTable } from "@/components/company/CompanyTable";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
-  useAttachCashAccount,
+  fetchAllCompanies,
   useFetchCompanies,
 } from "@/api/company/api.company";
 import {
@@ -22,12 +22,13 @@ type ViewMode = "table" | "cards";
 
 const Companies = () => {
   const router = useRouter();
-  const attachCashAccount = useAttachCashAccount();
 
   const [viewMode, setViewMode] = useState<ViewMode>("table");
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [filters, setFilters] = useState<ICompanyFilterDto>({
     page: 1,
-    limit: 10,
+    limit: 20,
     name: "",
     ownerPhone: "",
   });
@@ -62,14 +63,68 @@ const Companies = () => {
     // Refetch is handled automatically by queryKey changes in the hook
   };
 
-
   const handelCompanyClick = (id: string) => {
     router.push(`/admin/company/${id}`);
     // router.push(router.pathname + "/" + id);
   };
 
-  const handleFixCompanies = () => {
-    attachCashAccount.mutate({} as JSON);
+  const handleExportCompanies = async () => {
+    setIsExporting(true);
+    setExportError("");
+
+    try {
+      const allCompanies = await fetchAllCompanies();
+      const rows = [
+        [
+          "Company ID",
+          "Company Name",
+          "Owner",
+          "Owner Phone",
+          "Plan",
+          "Subscription Status",
+          "Trend (%)",
+          "Created At",
+        ],
+        ...allCompanies.map((company) => [
+          company.id,
+          company.name,
+          company.owner?.name ?? "",
+          company.owner?.phoneNumber ?? "",
+          company.subscription?.plan.name ?? "",
+          company.subscription?.status ?? "",
+          company.trend,
+          company.createdAt,
+        ]),
+      ];
+      const csv = `\uFEFF${rows
+        .map((row) =>
+          row
+            .map((value) => {
+              const text = String(value ?? "");
+              const safeText =
+                typeof value === "string" &&
+                /^[\t\r\n ]*[=+\-@]/.test(text)
+                  ? `'${text}`
+                  : text;
+              return `"${safeText.replace(/"/g, '""')}"`;
+            })
+            .join(","),
+        )
+        .join("\r\n")}`;
+      const url = URL.createObjectURL(
+        new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `companies-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error("Failed to export companies", error);
+      setExportError("Could not export companies. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -82,13 +137,15 @@ const Companies = () => {
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-md border p-1">
-          {/* <Button
-            variant="link"
-            // size="sm"
-            onClick={handleFixCompanies}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCompanies}
+            disabled={isExporting}
           >
-            Fix Companies
-          </Button> */}
+            <Download className="mr-2 h-4 w-4" />
+            {isExporting ? "Exporting..." : "Export CSV"}
+          </Button>
           <Button
             variant={viewMode === "table" ? "secondary" : "ghost"}
             size="sm"
@@ -105,6 +162,12 @@ const Companies = () => {
           </Button>
         </div>
       </div>
+
+      {exportError && (
+        <p role="alert" className="text-sm text-destructive">
+          {exportError}
+        </p>
+      )}
 
       <Card>
         {/* <CardHeader>
@@ -155,7 +218,6 @@ const Companies = () => {
           No more companies to show
         </p>
       )}
-
     </div>
   );
 };

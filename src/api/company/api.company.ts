@@ -8,6 +8,7 @@ import {
   ICompany,
   ICompanyList,
 } from "@/components/interface/company/company.interface";
+import AxiosInstance from "@/lib/axiosInstance";
 
 export const useFetchCompanies = (
   limit: number = 10,
@@ -22,6 +23,27 @@ export const useFetchCompanies = (
       ownerPhone,
     },
   });
+};
+
+export const fetchAllCompanies = async (): Promise<ICompanyList[]> => {
+  const companies: ICompanyList[] = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await AxiosInstance.get<IPaginatedResponse<ICompanyList>>(
+      endpoints.COMPANY,
+      {
+        params: { page, limit: 100 },
+      },
+    );
+
+    companies.push(...response.data.data);
+    hasNextPage = response.data.meta.hasNextPage;
+    page += 1;
+  }
+
+  return companies;
 };
 
 export const useFetchCompany = (id: string) => {
